@@ -144,8 +144,9 @@ the case where one library re-encodes a value and the other does not.
 - An IDF written during assertion 3 is written as **UTF-8**, and the library decodes it as it does any
   other.
 - The source text of the preserved-text assertion is decoded as UTF-8, or as **latin-1**
-  (ISO-8859-1) when its bytes are not valid UTF-8. The runner decides this from the bytes and does
-  not ask the library, so a library that decodes the file otherwise shows a difference.
+  (ISO-8859-1) when its bytes are not valid UTF-8. A UTF-8 byte-order mark is dropped, as it is no
+  part of the text. The runner decides this from the bytes and does not ask the library, so a library
+  that decodes the file otherwise shows a difference.
 - `expected.epJSON`, `expected.diag.json`, `manifest.json`, and every other JSON file are UTF-8, as
   JSON requires.
 

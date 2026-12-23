@@ -908,11 +908,12 @@ def _source_text(path: Path) -> str:
 
     Decided from the bytes rather than asked of the library, so that a library that decodes the file
     otherwise shows a difference. Decoding bytes also keeps the line endings the file holds, which
-    text mode would translate, making the line-ending cases fail on the runner's own reading.
+    text mode would translate, making the line-ending cases fail on the runner's own reading. A
+    byte-order mark is dropped: it says how the bytes are encoded and is no part of the text.
     """
     data = path.read_bytes()
     try:
-        return data.decode("utf-8")
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError:
         if path.suffix != ".idf":
             raise
