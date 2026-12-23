@@ -59,8 +59,7 @@ document = idfkit.parse_idf(job.input_path)
 
 The cost on the TypeScript side is that the read-from-disk entry point, `loadIdf`, is never
 exercised. A bug that lives in its decode step rather than in the parse step is invisible to every
-case in this corpus, no matter how many cases are added. The runner decoded for Python too until it
-was found to hide a fix: it reported idfkit#186 as open long after the library read UTF-8 correctly.
+case in this corpus, no matter how many cases are added.
 
 This is not hypothetical. `loadIdf` refuses any IDF file carrying a UTF-8 byte-order mark, because
 the mark survives a latin-1 decode as three visible characters and the version detector then anchors

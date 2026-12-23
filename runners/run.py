@@ -163,8 +163,7 @@ __all__ = [
 LIBRARY: Final = Library.PYTHON
 
 # Rule 6 of compare.md. The library decides how to decode an IDF, so no read names an encoding; the
-# IDF this runner writes is UTF-8, the encoding EnergyPlus requires. ``run.mjs`` still decodes
-# latin-1 itself, until idfkit-js#11 is settled.
+# IDF this runner writes is UTF-8, the encoding EnergyPlus requires.
 WRITTEN_IDF_ENCODING: Final = "utf-8"
 
 # The assertion order used in every report, independent of the order a case.toml happens to list.
@@ -904,17 +903,20 @@ def _assert_post_operation_epjson(job: CaseJob, limit: int) -> AssertionOutcome:
     return _from_comparison(job.case_id, Assertion.POST_OPERATION_EPJSON, compare_epjson(produced, expected), limit)
 
 
-def _source_encoding(path: Path) -> str:
-    """The encoding the text of an IDF is compared in: UTF-8, or latin-1 when it is not valid UTF-8.
+def _source_text(path: Path) -> str:
+    """The text of a case's input: UTF-8, or latin-1 for an IDF that is not valid UTF-8.
 
     Decided from the bytes rather than asked of the library, so that a library that decodes the file
-    otherwise shows a difference. Latin-1 fails on no byte sequence, so no input crashes the runner.
+    otherwise shows a difference. Decoding bytes also keeps the line endings the file holds, which
+    text mode would translate, making the line-ending cases fail on the runner's own reading.
     """
+    data = path.read_bytes()
     try:
-        path.read_bytes().decode("utf-8")
+        return data.decode("utf-8")
     except UnicodeDecodeError:
-        return "latin-1"
-    return "utf-8"
+        if path.suffix != ".idf":
+            raise
+        return data.decode("latin-1")
 
 
 def _preserving_round_trip(job: CaseJob, path: Path) -> _Preserved:
@@ -926,13 +928,7 @@ def _preserving_round_trip(job: CaseJob, path: Path) -> _Preserved:
     """
     import idfkit
 
-    # `newline=""` is not optional. Text mode translates CRLF to LF on the way in, so a source read
-    # without it comes back as a file the case does not contain, and the three line-ending cases
-    # would report a difference in the runner's own reading rather than in the library's writing.
-    encoding = _source_encoding(path) if path.suffix == ".idf" else "utf-8"
-    with path.open("r", encoding=encoding, newline="") as handle:
-        source = handle.read()
-
+    source = _source_text(path)
     if path.suffix != ".idf":
         if job.operations:
             raise _ExtentUnknown(

@@ -30,7 +30,7 @@ library omitted it, and never the reverse.
 | Object key order | Not compared. JSON objects are unordered |
 | IDF field order | Compared, but only in assertion 3, where it matters |
 | Strings | Case-sensitive. Both libraries claim to preserve as-written casing, so any disagreement is a finding, not noise |
-| Encoding | latin-1. At least one case carries high bytes in a station name |
+| Encoding | The library decodes the input. The runner writes UTF-8 |
 | Collections | Unordered collections are compared unordered (FR-016) |
 
 Each rule is stated in full below, with its reason. The reasons are part of the contract: a
@@ -134,8 +134,8 @@ matter, pinned by the `references` cases, and it is tested through the resolved 
 loosening this comparison.
 
 Normalization is omitted because neither library may do it: a value keeps the code points its file
-holds. No input in the corpus holds a combining sequence. A comparator that normalizes would hide the case
-where one library re-encodes a value and the other does not.
+holds. No input in the corpus holds a combining sequence. A comparator that normalizes would hide
+the case where one library re-encodes a value and the other does not.
 
 ### 6. The library decodes an IDF, and what the runner writes is UTF-8
 
