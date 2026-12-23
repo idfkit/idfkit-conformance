@@ -133,27 +133,37 @@ and must be reported rather than absorbed. Case-insensitive **reference resoluti
 matter, pinned by the `references` cases, and it is tested through the resolved values, never by
 loosening this comparison.
 
-Normalization is safe to omit because every string in the corpus originates from latin-1 input (rule
-6), whose bytes map one to one onto U+0000 to U+00FF. No combining sequence can arise, so NFC and
-NFD cannot both appear for the same source text. A comparator that normalizes would hide the case
+Normalization is omitted because neither library may do it: a value keeps the code points its file
+holds. No input in the corpus holds a combining sequence. A comparator that normalizes would hide the case
 where one library re-encodes a value and the other does not.
 
-### 6. Encoding is latin-1
+### 6. The library decodes an IDF, and what the runner writes is UTF-8
 
-- `input.idf` and any IDF a library writes during assertion 3 are read and written as **latin-1**
-  (ISO-8859-1).
+- `input.idf` is handed to the library as a path, with **no encoding named**. How to decode it is the
+  library's decision, and part of what the corpus tests.
+- An IDF written during assertion 3 is written as **UTF-8**, and the library decodes it as it does any
+  other.
+- The source text of the preserved-text assertion is decoded as UTF-8, or as **latin-1**
+  (ISO-8859-1) when its bytes are not valid UTF-8. The runner decides this from the bytes and does
+  not ask the library, so a library that decodes the file otherwise shows a difference.
 - `expected.epJSON`, `expected.diag.json`, `manifest.json`, and every other JSON file are UTF-8, as
   JSON requires.
 
-In Python: `path.read_text(encoding="latin-1")` and `path.write_text(..., encoding="latin-1")`. In
-JavaScript: `readFileSync(path).toString('latin1')` and `Buffer.from(text, 'latin1')`. Never
-`readFileSync(path, 'utf8')` for an IDF, and never let a platform default decide.
+Never let a platform default decide.
 
-**Reason.** At least one case carries high bytes in a station name. Decoded as UTF-8 those bytes are
-invalid, so a UTF-8 comparator crashes or substitutes replacement characters on that case rather
-than reporting what the libraries actually did. latin-1 never fails on any byte sequence, which is
-what makes it the right choice here: any garbling that a library introduces then shows up as a value
-difference, and a value difference is the finding.
+**Reason.** EnergyPlus reads an IDF as UTF-8. Every release from 8.9.0 to 26.2.0 runs a model with
+`Zürich` in its object names in UTF-8, and stops on the same model in latin-1. The rule used to fix
+latin-1 for every read, which overrode the library's own decoding: the Python library had read UTF-8
+correctly since [idfkit#343](https://github.com/idfkit/idfkit/pull/343), and the corpus went on
+reporting it as broken. The reason latin-1 was chosen still holds for the fallback: it fails on no
+byte sequence, so a file that is not valid UTF-8 shows up as a value difference and does not crash
+the comparison.
+
+**JavaScript exception.** `run.mjs` still decodes and writes every IDF as latin-1, with
+`readFileSync(path).toString('latin1')` and `Buffer.from(text, 'latin1')`. `parseIdf` in
+`@idfkit/core` takes text and not a path, so decoding UTF-8 in the runner would turn
+`encoding-utf8-object-name` green whatever the library's own file reader does. The runner changes
+with [idfkit-js#11](https://github.com/idfkit/idfkit-js/issues/11), and this exception goes with it.
 
 ### 7. Unordered collections are compared unordered
 

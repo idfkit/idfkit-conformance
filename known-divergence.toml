@@ -9,15 +9,20 @@
 # `Divergence.__post_init__` in runners/model.py and its mirror in runners/model.mjs both require
 # `issue` to match ^https?://\S+$, so an entry cannot be added without one.
 #
-# The entries group by root cause rather than one per failing assertion: idfkit 178 to 187,
-# idfkit-js 7 to 11 and 26. Two bugs exist identically in BOTH libraries, choice-field casing
+# The entries group by root cause rather than one per failing assertion: idfkit 178 to 187 and 386,
+# idfkit-js 7 to 11 and 26. Two bugs existed identically in BOTH libraries, choice-field casing
 # (idfkit 180, idfkit-js 10) and latin-1 decoding of UTF-8 input (idfkit 186, idfkit-js 11). A bug
 # in both languages is still one entry per language: fixing one side turns that side's entry stale,
 # which the runner reports as a failure, and the change that fixes it removes it. This header once
 # read that such issues "must land together"; idfkit-js 10 landed alone on 2026-09-10 and the
 # register followed it, one entry at a time, with the python half of the same bug still recorded.
 #
-# Counts, recounted from this file when idfkit stopped dropping an unterminated final object in
+# Counts, recounted from this file when run.py stopped fixing latin-1 (rule 6 of compare.md) and the
+# python half of encoding-utf8-object-name (idfkit#186) was removed: idfkit had decoded UTF-8 since
+# idfkit#343, and the runner's own override kept the entry alive. 6 entries over 4 issues and 5
+# cases, 1 against python and 5 against typescript, on a corpus of 74 cases and 226 assertions. The
+# python half of encoding-latin1-high-bytes moved to idfkit#386, which records it as deliberate.
+# Before that, when idfkit stopped dropping an unterminated final object in
 # silence (idfkit#187) and its three python entries, parse-outcome and diagnostics on
 # malformed-truncated-object and parse-outcome on preserve-unterminated-final, were removed with the
 # two malformed sections they emptied: 7 entries over 4 issues and 5 cases, 2 against python and 5
@@ -58,7 +63,7 @@
 case      = "encoding-latin1-high-bytes"
 library   = "python"
 assertion = "epjson"
-issue     = "https://github.com/idfkit/idfkit/issues/186"
+issue     = "https://github.com/idfkit/idfkit/issues/386"
 observed  = '''/Output:Variable/Output:Variable 1/key_value is "Café Zürich Zone". The file's 0xE9 and 0xFC are read as latin-1 and the accented characters are preserved intact.'''
 expected  = '''/Output:Variable/Output:Variable 1/key_value is "Caf<U+FFFD> Z<U+FFFD>rich Zone". ConvertInputFormat decodes the file as UTF-8 and substitutes one U+FFFD replacement character (bytes EF BF BD) for each byte that is not valid UTF-8. Preserving the byte is arguably the better behaviour; the corpus records what the oracle does, and this entry is where that is argued.'''
 
@@ -69,14 +74,6 @@ assertion = "epjson"
 issue     = "https://github.com/idfkit/idfkit-js/issues/11"
 observed  = '''/Output:Variable/Output:Variable 1/key_value is "Café Zürich Zone", byte for byte the same behaviour as Python: the latin-1 high bytes survive as accented characters.'''
 expected  = '''/Output:Variable/Output:Variable 1/key_value is "Caf<U+FFFD> Z<U+FFFD>rich Zone", one U+FFFD per byte that is not valid UTF-8. Both libraries agree here and both differ from the oracle, so agreement is not evidence.'''
-
-[[divergence]]
-case      = "encoding-utf8-object-name"
-library   = "python"
-assertion = "epjson"
-issue     = "https://github.com/idfkit/idfkit/issues/186"
-observed  = '''The Material:NoMass object is keyed "è¯éª". The six UTF-8 bytes E8 AF 95 E9 AA 8C are decoded one byte at a time as latin-1, so the object is not lost but its epJSON key, which is its identity, is mojibake.'''
-expected  = '''The Material:NoMass object is keyed "试验", carrying {"roughness": "Rough", "thermal_resistance": 5.0}. EnergyPlus itself accepts UTF-8 object names here.'''
 
 [[divergence]]
 case      = "encoding-utf8-object-name"

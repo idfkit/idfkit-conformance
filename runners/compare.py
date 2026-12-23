@@ -49,7 +49,7 @@ purpose so that handling them is a visible decision:
 * JavaScript reorders integer-like object keys ahead of the rest, so an epJSON object named ``3``
   would be visited in a different order by the two comparators. The corpus has no such key.
 * ``sorted`` orders by code point and JavaScript's default sort orders by UTF-16 code unit. The two
-  agree below U+10000, and rule 6 confines the corpus to latin-1.
+  agree below U+D800, and no name in the corpus holds a character above it.
 
 This module expects ``runners/`` on ``sys.path``, the same as ``run.py``, so that ``import model``
 resolves.
