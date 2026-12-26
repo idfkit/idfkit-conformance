@@ -162,10 +162,9 @@ __all__ = [
 # This file drives the Python library and only the Python library. ``run.mjs`` is its mirror.
 LIBRARY: Final = Library.PYTHON
 
-# Rule 6 of compare.md. Every IDF this runner reads or writes is latin-1, which never fails on any
-# byte sequence, so a library that garbles a high byte reports it as a value difference rather than
-# crashing the comparison.
-IDF_ENCODING: Final = "latin-1"
+# Rule 6 of compare.md. The library decides how to decode an IDF, so no read names an encoding; the
+# IDF this runner writes is UTF-8, the encoding EnergyPlus requires.
+WRITTEN_IDF_ENCODING: Final = "utf-8"
 
 # The assertion order used in every report, independent of the order a case.toml happens to list.
 ASSERTION_ORDER: Final = (
@@ -561,7 +560,7 @@ def _parse_input(job: CaseJob) -> _Parse:
 
     try:
         if job.input_file is InputFile.IDF:
-            document = idfkit.parse_idf(job.input_path, encoding=IDF_ENCODING)
+            document = idfkit.parse_idf(job.input_path)
         else:
             document = idfkit.parse_epjson(job.input_path)
     except Exception as error:  # any failure to read is the observed outcome, not a crash
@@ -639,7 +638,7 @@ def _writer_kwargs(options: WriterOptions | None) -> dict[str, Any]:
 def _round_trip_snapshot(document: Any, options: WriterOptions | None = None) -> dict[str, Any]:
     """Write the document as IDF, read it back, and snapshot the result.
 
-    Rule 6: the IDF is written and read as latin-1, never as UTF-8 and never at a platform default.
+    Rule 6: the IDF is written as UTF-8, never at a platform default, and the library decodes it.
     ``preserve_formatting=False`` is explicit because the lossless path echoes the source text back,
     which would make the assertion trivially true and test nothing.
 
@@ -653,8 +652,8 @@ def _round_trip_snapshot(document: Any, options: WriterOptions | None = None) ->
     text = idfkit.write_idf(document, preserve_formatting=False, **_writer_kwargs(options))
     with tempfile.TemporaryDirectory(prefix="idfkit-conformance-") as scratch:
         path = Path(scratch) / "round-trip.idf"
-        path.write_text(text, encoding=IDF_ENCODING)
-        reparsed = idfkit.parse_idf(path, encoding=IDF_ENCODING)
+        path.write_text(text, encoding=WRITTEN_IDF_ENCODING)
+        reparsed = idfkit.parse_idf(path)
     return document_snapshot(reparsed)
 
 
@@ -892,7 +891,7 @@ def _assert_post_operation_epjson(job: CaseJob, limit: int) -> AssertionOutcome:
     import idfkit
 
     if job.input_file is InputFile.IDF:
-        document = idfkit.parse_idf(job.input_path, encoding=IDF_ENCODING)
+        document = idfkit.parse_idf(job.input_path)
     else:
         document = idfkit.parse_epjson(job.input_path)
     try:
@@ -904,6 +903,23 @@ def _assert_post_operation_epjson(job: CaseJob, limit: int) -> AssertionOutcome:
     return _from_comparison(job.case_id, Assertion.POST_OPERATION_EPJSON, compare_epjson(produced, expected), limit)
 
 
+def _source_text(path: Path) -> str:
+    """The text of a case's input: UTF-8, or latin-1 for an IDF that is not valid UTF-8.
+
+    Decided from the bytes rather than asked of the library, so that a library that decodes the file
+    otherwise shows a difference. Decoding bytes also keeps the line endings the file holds, which
+    text mode would translate, making the line-ending cases fail on the runner's own reading. A
+    byte-order mark is dropped: it says how the bytes are encoded and is no part of the text.
+    """
+    data = path.read_bytes()
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        if path.suffix != ".idf":
+            raise
+        return data.decode("latin-1")
+
+
 def _preserving_round_trip(job: CaseJob, path: Path) -> _Preserved:
     """Read ``path`` with preservation, apply the case's operations, and write it back.
 
@@ -913,13 +929,7 @@ def _preserving_round_trip(job: CaseJob, path: Path) -> _Preserved:
     """
     import idfkit
 
-    # `newline=""` is not optional. Text mode translates CRLF to LF on the way in, so a source read
-    # without it comes back as a file the case does not contain, and the three line-ending cases
-    # would report a difference in the runner's own reading rather than in the library's writing.
-    encoding = IDF_ENCODING if path.suffix == ".idf" else "utf-8"
-    with path.open("r", encoding=encoding, newline="") as handle:
-        source = handle.read()
-
+    source = _source_text(path)
     if path.suffix != ".idf":
         if job.operations:
             raise _ExtentUnknown(
@@ -929,7 +939,7 @@ def _preserving_round_trip(job: CaseJob, path: Path) -> _Preserved:
         document = idfkit.parse_epjson(path, preserve_formatting=True)
         return _Preserved(source=source, written=idfkit.write_epjson(document))
 
-    document = idfkit.parse_idf(path, encoding=IDF_ENCODING, preserve_formatting=True)
+    document = idfkit.parse_idf(path, preserve_formatting=True)
     source_spans = _cst_spans(document)
     _apply_operations(document, job.operations)
     written = idfkit.write_idf(document)

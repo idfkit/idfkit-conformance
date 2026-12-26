@@ -12,11 +12,12 @@ High bytes inside a value do reach the epJSON, and the oracle does not preserve 
 below is written in latin-1 as "Café Zürich Zone", with 0xE9 for the e-acute and 0xFC for the
 u-umlaut. ConvertInputFormat emits "Caf<U+FFFD> Z<U+FFFD>rich Zone": it decodes the input as UTF-8
 and substitutes one Unicode replacement character for each byte that is not valid UTF-8. Both
-libraries read the file as latin-1, per rule 6 of runners/compare.md, and emit "Café Zürich Zone"
-with the accents intact, so both fail the epjson assertion here and both carry an entry in
-known-divergence.toml. Note that preserving the byte is arguably the better behaviour for a library
-to have. The corpus records what the oracle does, not what anyone would prefer, and the register
-entry is where that disagreement is argued.
+libraries end up with the latin-1 reading: idfkit because it falls back to latin-1 for a file that is
+not valid UTF-8, and @idfkit/core because its runner decodes latin-1 (rule 6 of runners/compare.md).
+Both emit "Café Zürich Zone" with the accents intact, so both fail the epjson assertion here and both
+carry an entry in known-divergence.toml. Note that preserving the byte is arguably the better
+behaviour for a library to have. The corpus records what the oracle does, not what anyone would prefer, and the register
+entry is where that disagreement is argued. For Python it is deliberate: idfkit#386.
 
 The high bytes are deliberately kept out of the object name. ConvertInputFormat validates names
 before it converts and rejects one carrying bytes that are not valid UTF-8, with "Object name is

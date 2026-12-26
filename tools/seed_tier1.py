@@ -36,7 +36,6 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-IDF_ENCODING = "latin-1"
 
 # The corpus vocabulary is snake_case and belongs to neither library: Python spells these
 # attributes this way and TypeScript spells them in camelCase, so writing the file in either
@@ -141,7 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     for case_id in args.cases:
         case_dir = REPO_ROOT / "cases" / case_id
         declared = tomllib.loads((case_dir / "case.toml").read_text())["assertions"]
-        doc = idfkit.parse_idf(case_dir / "input.idf", encoding=IDF_ENCODING)
+        # No encoding named, as in run.py: rule 6 of runners/compare.md.
+        doc = idfkit.parse_idf(case_dir / "input.idf")
         for assertion in declared:
             if assertion not in SEEDERS:
                 continue

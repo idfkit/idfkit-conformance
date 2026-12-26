@@ -43,10 +43,10 @@ input takes: what the error carried if the read failed, what the returning path 
 `recoverable` names the returning path explicitly, which a case needs when its input fails a strict
 read and the recoverable behaviour is still worth checking.
 
-### Neither library's file reading is tested
+### The TypeScript library's file reading is not tested
 
-The runners decode the input file themselves and hand a string to the parser, so that comparison
-rule 6 fixes the encoding rather than leaving it to each library:
+The TypeScript runner decodes the input file itself and hands a string to the parser. The Python
+runner hands over the path, so the library decodes the file (rule 6 of `runners/compare.md`):
 
 ```js
 const text = readFileSync(job.inputPath).toString('latin1');
@@ -54,13 +54,12 @@ library.core.parseIdf(text, schema);
 ```
 
 ```python
-document = idfkit.parse_idf(job.input_path, encoding=IDF_ENCODING)
+document = idfkit.parse_idf(job.input_path)
 ```
 
-That is deliberate, and it is what makes an encoding difference a finding rather than noise. The
-cost is that the read-from-disk entry points, `loadIdf` in TypeScript and the path-taking form in
-Python, are never exercised. A bug that lives in the decode step rather than in the parse step is
-invisible to every case in this corpus, no matter how many cases are added.
+The cost on the TypeScript side is that the read-from-disk entry point, `loadIdf`, is never
+exercised. A bug that lives in its decode step rather than in the parse step is invisible to every
+case in this corpus, no matter how many cases are added.
 
 This is not hypothetical. `loadIdf` refuses any IDF file carrying a UTF-8 byte-order mark, because
 the mark survives a latin-1 decode as three visible characters and the version detector then anchors
@@ -69,7 +68,7 @@ That is a one-sided divergence of exactly the kind this corpus exists to catch, 
 from downstream rather than found here.
 See [idfkit-js#28](https://github.com/idfkit/idfkit-js/issues/28).
 
-Closing this gap needs a check that calls each library's own reader, which no `input.idf` plus
+Closing this gap needs a check that calls the TypeScript library's own reader, which no `input.idf` plus
 `expected.epJSON` pair can express. That is what the `checks/` directory is for. It exists now, and
 its one member, `weather-monthly`, is about a weather file rather than about this gap: reading an
 IDF from disk is still open.
@@ -316,7 +315,7 @@ Each case declares which assertions apply to it. `runners/compare.md` holds the 
 comparison rules, and it is the file to read before arguing about a result: values rather than text,
 a relative tolerance of 1e-12, integer against float is not a difference, object key order is not
 compared, IDF field order is compared only in assertion 3, strings are case-sensitive, and the
-encoding is latin-1.
+library decides how to decode an IDF.
 
 Assertions 5 to 7 are the Tier 1 assertions and they differ from the first four in one way that
 matters: **they have no oracle.** `ConvertInputFormat` converts a file. It does not validate one,
@@ -339,7 +338,7 @@ Cases are grouped by the hazard each one pins, not by feature area.
 | `types` | Unknown object types, case-variant type names (`ZONE` against `Zone`), and the collection a caller reaches when naming one |
 | `references` | Dangling, self-referential, case-insensitive name matching |
 | `versions` | At least one case per supported version, including `Version, 9.0` mapping to schema 9.0.1 |
-| `encoding` | latin-1 high bytes in names and comments |
+| `encoding` | latin-1 high bytes in values and comments, UTF-8 in object names |
 | `malformed` | Missing semicolon, truncated object, stray comment. Diagnostics only |
 | `tier1` | The capabilities ported into the JavaScript library under the API unification: validation, type introspection, documentation addresses (FR-023) |
 

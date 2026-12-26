@@ -81,14 +81,13 @@ REPORT_SCHEMA_VERSION = 1
 #   - Numbers: relative tolerance 1e-12. Integer against float is not a difference.
 #   - Object key order: not compared.
 #   - Strings: case-sensitive.
-#   - Encoding: latin-1.
+#   - Encoding: the library decodes the input, so no read names one.
 #   - Unordered collections compared unordered. In epJSON the only unordered collection
 #     is the object map itself, which is a JSON object and therefore already covered by
 #     the key-order rule. Extensible groups are ordered arrays and stay ordered.
 # --------------------------------------------------------------------------------------
 
 RELATIVE_TOLERANCE = 1e-12
-ENCODING = "latin-1"
 
 
 class _Absent:
@@ -546,7 +545,7 @@ def _python_epjson(path: Path, config: SweepConfig) -> tuple[SideOutcome, Any]:
     try:
         import idfkit
 
-        document = idfkit.parse_idf(path, encoding=ENCODING)
+        document = idfkit.parse_idf(path)
         parsed = json.loads(idfkit.write_epjson(document))
     except BaseException as error:  # noqa: BLE001 - a crash on one side is a finding
         message = f"{type(error).__name__}: {error}"
@@ -677,7 +676,8 @@ def _oracle_epjson(path: Path, scratch: Path, config: SweepConfig) -> tuple[Side
             [str(config.convert_input_format), "-f", "epJSON", "-o", str(destination), str(path)],
             capture_output=True,
             text=True,
-            encoding=ENCODING,
+            encoding="utf-8",
+            errors="replace",
             timeout=config.oracle_timeout,
             check=False,
             cwd=str(destination),
